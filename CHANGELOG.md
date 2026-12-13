@@ -6,6 +6,11 @@ v<major>.<minor>.
 
 ## [Unreleased]
 
+## [1.06] - 2026-12-13
+### Changed
+- Private tools are now checked in the `Private` folder beside Home (`E:\Created\Private`), where they moved from
+  `Home\Private`.
+
 ## [1.05] - 2026-11-21
 ### Changed
 - **Works from any folder.** The Home folder to check is no longer fixed: it is the `Home` folder

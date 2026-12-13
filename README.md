@@ -2,7 +2,7 @@
 
 A read-only PowerShell report that checks every Home tool against the house style and says what passes and what doesn't.
 
-![Version](https://img.shields.io/badge/version-v1.05-blue)
+![Version](https://img.shields.io/badge/version-v1.06-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows)
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE?logo=powershell&logoColor=white)
 ![Licence](https://img.shields.io/badge/licence-MIT-green)
@@ -10,7 +10,7 @@ A read-only PowerShell report that checks every Home tool against the house styl
 
 ## ✨ Features
 
-- Scans every project in your Home folder (the `Home` folder beside the `_shared` folder it is kept in, or one you give with `-Root`) and, when the vault is unlocked, `Home\Private`. If `Home\Private` is locked it says so and carries on.
+- Scans every project in your Home folder (the `Home` folder beside the `_shared` folder it is kept in, or one you give with `-Root`) and, when the vault is unlocked, the `Private` folder beside it (`E:\Created\Private`). If that folder is locked it says so and carries on.
 - **Read only.** It never creates, changes or deletes a file and never writes to git or GitHub. The only file it can write is the CSV you ask for with `-CsvPath`.
 - Gives every rule a **PASS**, **FAIL**, **WARN**, **INFO** or **SKIP**, grouped by tool, with a summary table at the end.
 - Checks repo files and version numbers only. It never judges how an app's GUI looks, because the house style never restyles an app's GUI.

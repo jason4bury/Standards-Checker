@@ -3,7 +3,7 @@
     Checks every Home tool against the Launcher & GitHub house style and reports pass/fail per rule.
 
 .DESCRIPTION
-    Scans each project folder under your Home folder (and Home\Private when the vault is unlocked)
+    Scans each project folder under your Home folder (and the Private folder beside it when unlocked)
     and checks the repo files and versions against the "Launcher & GitHub Standards Proposal":
     Source\ and Builds\ layout, README headings and badge row, CHANGELOG, MIT LICENSE,
     build.json / launcher.json, builds and versions (script releases made by Build.cmd, or
@@ -17,7 +17,7 @@
     It checks repo files and version numbers only. It does not judge how an app's GUI looks:
     house style never restyles an app's GUI.
 
-    Version:   1.05 (keep in step with CHANGELOG.md)
+    Version:   1.06 (keep in step with CHANGELOG.md)
 
 .PARAMETER Root
     The Home folder to scan (the folder that holds the tool folders). Default: the Home folder
@@ -74,7 +74,7 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.05'
+$script:AppVersion = '1.06'
 # Where to look and whose name the LICENSE must carry: nothing is tied to one PC.
 if (-not $Root) {
     $shared = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))   # ...\_shared
@@ -700,7 +700,7 @@ function Test-Project {
     if ($extra.Count -gt 0) { Add-Result $name 'Layout' 'Only Source\ and Builds\ in the project folder' 'INFO' ("Also there: " + ($extra.Name -join ', ')) }
     else { Add-Result $name 'Layout' 'Only Source\ and Builds\ in the project folder' 'PASS' }
 
-    # A repo counts as private for the badge rule when it sits in Home\Private, build.json says
+    # A repo counts as private for the badge rule when it sits in the Private folder, build.json says
     # "Private": true, or GitHub reports it as PRIVATE (a Home tool may choose a private repo).
     $gh = Get-RepoInfo $source
     $buildJson = Read-Json (Join-Path $source 'build.json')
@@ -774,11 +774,12 @@ foreach ($d in Get-ChildItem -LiteralPath $Root -Directory | Where-Object { $_.N
     $targets.Add([pscustomobject]@{ Dir = $d; Private = $false })
 }
 
-$privateRoot = Join-Path $Root 'Private'
+# Private tools sit beside Home (E:\Created\Private), not inside it.
+$privateRoot = Join-Path (Split-Path $Root -Parent) 'Private'
 $privateDirs = $null
 try { $privateDirs = @(Get-ChildItem -LiteralPath $privateRoot -Directory -ErrorAction Stop) } catch { $privateDirs = $null }
 if ($null -eq $privateDirs) {
-    Write-Host "Home\Private is locked or missing - private tools skipped." -ForegroundColor Yellow
+    Write-Host "$privateRoot is locked or missing - private tools skipped." -ForegroundColor Yellow
 }
 else {
     foreach ($d in $privateDirs) { $targets.Add([pscustomobject]@{ Dir = $d; Private = $true }) }
