@@ -688,7 +688,8 @@ function Test-GitHub {
 # line of code both copies share. The comparison starts at the anchor (the comment header above
 # it may be shortened in an app) and runs to the end of the canonical file. Lines are compared
 # trimmed, with runs of spaces/tabs squeezed and blank lines skipped, so line endings,
-# indentation and a BOM never count as a difference. A difference is a WARN, never a FAIL.
+# indentation, a BOM and comments (// # /* */ outside quotes) never count as a difference.
+# A difference is a WARN, never a FAIL.
 #
 # Blocks with no canonical file under _shared yet are not checked (add a row here once one exists):
 #   - About box: each app builds its own About window; there is no shared original.
@@ -704,13 +705,42 @@ $script:SharedBlocks = @(
 )
 $script:SharedCache = @{}
 
+# One line without its comments: // and # to the end of the line, and /* ... */, when they are
+# outside quotes. Comments never count as a difference (an app may say why a catch is quiet).
+function Get-LineCode([string]$Line) {
+    $sb = New-Object System.Text.StringBuilder
+    $quote = [char]0
+    $i = 0
+    while ($i -lt $Line.Length) {
+        $ch = $Line[$i]
+        $next = if ($i + 1 -lt $Line.Length) { $Line[$i + 1] } else { [char]0 }
+        if ($quote -ne [char]0) {
+            [void]$sb.Append($ch)
+            if ($ch -eq '\' -and $quote -eq '"' -and $next -eq '"') { [void]$sb.Append($next); $i += 2; continue }
+            if ($ch -eq $quote) { $quote = [char]0 }
+            $i++; continue
+        }
+        if ($ch -eq '"' -or $ch -eq "'") { $quote = $ch; [void]$sb.Append($ch); $i++; continue }
+        if ($ch -eq '#' -or ($ch -eq '/' -and $next -eq '/')) { break }
+        if ($ch -eq '/' -and $next -eq '*') {
+            $end = $Line.IndexOf('*/', $i + 2)
+            if ($end -lt 0) { break }
+            $i = $end + 2; continue
+        }
+        [void]$sb.Append($ch); $i++
+    }
+    $sb.ToString()
+}
+
 # Normalised, non-blank lines of a text, each with its 1-based line number in the original.
-function Get-BlockLine([string]$Text) {
+# -NoComments drops comments first (used for the shared-block comparison).
+function Get-BlockLine([string]$Text, [switch]$NoComments) {
     $Text = $Text.TrimStart([char]0xFEFF)
     $lines = $Text -split "`r`n|`n|`r"
     $out = New-Object System.Collections.Generic.List[object]
     for ($i = 0; $i -lt $lines.Count; $i++) {
-        $t = ($lines[$i] -replace '[ \t]+', ' ').Trim()
+        $line = if ($NoComments) { Get-LineCode $lines[$i] } else { $lines[$i] }
+        $t = ($line -replace '[ \t]+', ' ').Trim()
         if ($t) { $out.Add([pscustomobject]@{ No = $i + 1; Text = $t }) }
     }
     , $out
@@ -742,7 +772,7 @@ function Test-SharedBlock {
         $canonPath = Join-Path $sharedRoot $block.Canonical
         if (-not $script:SharedCache.ContainsKey($canonPath)) {
             $canonText = Read-Text $canonPath
-            $script:SharedCache[$canonPath] = if ($null -eq $canonText) { $null } else { Get-BlockLine $canonText }
+            $script:SharedCache[$canonPath] = if ($null -eq $canonText) { $null } else { Get-BlockLine $canonText -NoComments }
         }
         $canon = $script:SharedCache[$canonPath]
         if ($null -eq $canon) { Add-Result $Name $area $rule 'SKIP' "Shared original not found: $canonPath"; continue }
@@ -754,7 +784,7 @@ function Test-SharedBlock {
         $diffs = New-Object System.Collections.Generic.List[string]
         foreach ($c in $copies) {
             $rel = $c.File.FullName.Substring($Source.Length).TrimStart('\')
-            $app = Get-BlockLine $c.Text
+            $app = Get-BlockLine $c.Text -NoComments
             $at = -1
             for ($i = 0; $i -lt $app.Count; $i++) { if ($app[$i].Text -eq $anchor) { $at = $i; break } }
             if ($at -lt 0) { continue }   # the anchor text was inside a longer line; not a copy

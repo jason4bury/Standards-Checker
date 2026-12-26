@@ -16,6 +16,9 @@ v<major>.<minor>.
   maker's way (iPlayer, iPhone, iPad); other lower-case starts (`iplayer`, `ideas`) still fail.
 - **After Hours passes the release-files check.** A `Release.Files` source may be a folder (its `items`
   folder), not only a file; a source that isn't there at all is still a FAIL.
+- **Comments don't count in the shared Folder Picker check.** `//`, `#` and `/* */` comments (outside quotes)
+  are left out on both sides before comparing, so a copy whose only difference is a note such as
+  `// best effort: ...` passes. Any difference in the code itself is still a WARN.
 
 ## [1.07] - 2026-12-26
 ### Added
