@@ -17,7 +17,7 @@
     It checks repo files and version numbers only. It does not judge how an app's GUI looks:
     house style never restyles an app's GUI.
 
-    Version:   1.06 (keep in step with CHANGELOG.md)
+    Version:   1.07 (keep in step with CHANGELOG.md)
 
 .PARAMETER Root
     The Home folder to scan (the folder that holds the tool folders). Default: the Home folder
@@ -74,7 +74,7 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.06'
+$script:AppVersion = '1.07'
 # Where to look and whose name the LICENSE must carry: nothing is tied to one PC.
 if (-not $Root) {
     $shared = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))   # ...\_shared
@@ -669,6 +669,105 @@ function Test-GitHub {
 }
 
 # ---------------------------------------------------------------------------------------------
+# Shared blocks: an app's pasted copy of a shared helper should match the shared original.
+# Each block names its canonical file (relative to the _shared folder) and an anchor: the first
+# line of code both copies share. The comparison starts at the anchor (the comment header above
+# it may be shortened in an app) and runs to the end of the canonical file. Lines are compared
+# trimmed, with runs of spaces/tabs squeezed and blank lines skipped, so line endings,
+# indentation and a BOM never count as a difference. A difference is a WARN, never a FAIL.
+#
+# Blocks with no canonical file under _shared yet are not checked (add a row here once one exists):
+#   - About box: each app builds its own About window; there is no shared original.
+#   - Slim scrollbar: the WPF style is pasted with each app's own colours or palette keys, and the
+#     WinForms HomeSlimScroll helper lives in the apps; there is no shared original.
+# ---------------------------------------------------------------------------------------------
+$script:SharedBlocks = @(
+    [pscustomobject]@{
+        Name      = 'Folder Picker'
+        Canonical = 'Folder-Picker\Folder-Picker.ps1'
+        Anchor    = "if (-not ('HomeTools.FolderDialog' -as [type])) {"
+    }
+)
+$script:SharedCache = @{}
+
+# Normalised, non-blank lines of a text, each with its 1-based line number in the original.
+function Get-BlockLine([string]$Text) {
+    $Text = $Text.TrimStart([char]0xFEFF)
+    $lines = $Text -split "`r`n|`n|`r"
+    $out = New-Object System.Collections.Generic.List[object]
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $t = ($lines[$i] -replace '[ \t]+', ' ').Trim()
+        if ($t) { $out.Add([pscustomobject]@{ No = $i + 1; Text = $t }) }
+    }
+    , $out
+}
+
+function Get-ShortLine([string]$Text) {
+    if ($Text.Length -gt 80) { $Text.Substring(0, 77) + '...' } else { $Text }
+}
+
+function Test-SharedBlock {
+    param([string]$Name, [string]$Source)
+
+    $src = Join-Path $Source 'src'
+    if (-not (Test-Path -LiteralPath $src -PathType Container)) { return }
+    $files = @(Get-ChildItem -LiteralPath $src -Recurse -File -Include '*.ps1', '*.psm1' -ErrorAction SilentlyContinue)
+    $sharedRoot = Join-Path (Split-Path $Root -Parent) '_shared'
+    $area = 'Shared'
+
+    foreach ($block in $script:SharedBlocks) {
+        $anchor = ($block.Anchor -replace '[ \t]+', ' ').Trim()
+        # Only apps that contain the block are checked.
+        $copies = @(foreach ($f in $files) {
+            $text = Read-Text $f.FullName
+            if ($text -and $text.Contains($block.Anchor)) { [pscustomobject]@{ File = $f; Text = $text } }
+        })
+        if ($copies.Count -eq 0) { continue }
+        $rule = "$($block.Name) matches the shared copy"
+
+        $canonPath = Join-Path $sharedRoot $block.Canonical
+        if (-not $script:SharedCache.ContainsKey($canonPath)) {
+            $canonText = Read-Text $canonPath
+            $script:SharedCache[$canonPath] = if ($null -eq $canonText) { $null } else { Get-BlockLine $canonText }
+        }
+        $canon = $script:SharedCache[$canonPath]
+        if ($null -eq $canon) { Add-Result $Name $area $rule 'SKIP' "Shared original not found: $canonPath"; continue }
+        $start = -1
+        for ($i = 0; $i -lt $canon.Count; $i++) { if ($canon[$i].Text -eq $anchor) { $start = $i; break } }
+        if ($start -lt 0) { Add-Result $Name $area $rule 'SKIP' "Anchor line not found in $canonPath"; continue }
+        $want = $canon.Count - $start
+
+        $diffs = New-Object System.Collections.Generic.List[string]
+        foreach ($c in $copies) {
+            $rel = $c.File.FullName.Substring($Source.Length).TrimStart('\')
+            $app = Get-BlockLine $c.Text
+            $at = -1
+            for ($i = 0; $i -lt $app.Count; $i++) { if ($app[$i].Text -eq $anchor) { $at = $i; break } }
+            if ($at -lt 0) { continue }   # the anchor text was inside a longer line; not a copy
+            for ($k = 0; $k -lt $want; $k++) {
+                $wantLine = $canon[$start + $k]
+                if ($at + $k -ge $app.Count) {
+                    $diffs.Add("$rel ends before shared line $($wantLine.No): '$(Get-ShortLine $wantLine.Text)'")
+                    break
+                }
+                $got = $app[$at + $k]
+                if ($got.Text -cne $wantLine.Text) {
+                    $diffs.Add("$rel line $($got.No): '$(Get-ShortLine $got.Text)' (shared line $($wantLine.No): '$(Get-ShortLine $wantLine.Text)')")
+                    break
+                }
+            }
+        }
+        if ($diffs.Count -gt 0) {
+            $more = if ($diffs.Count -gt 1) { " (+$($diffs.Count - 1) more cop$(if ($diffs.Count -gt 2) { 'ies' } else { 'y' }))" } else { '' }
+            Add-Result $Name $area $rule 'WARN' ("Differs from $($block.Canonical) at " + $diffs[0] + $more)
+        }
+        else {
+            Add-Result $Name $area $rule 'PASS' ("$($copies.Count) cop$(if ($copies.Count -gt 1) { 'ies' } else { 'y' }) checked")
+        }
+    }
+}
+
+# ---------------------------------------------------------------------------------------------
 # One project
 # ---------------------------------------------------------------------------------------------
 function Test-Project {
@@ -716,6 +815,7 @@ function Test-Project {
     if ($isDocker) { Test-Docker $name $source $version }
     else { $build = Test-Build $name $path $source $version }
     Test-Launcher $name $source
+    Test-SharedBlock $name $source
     Test-GitHub $name $IsPrivate $build $gh
 }
 

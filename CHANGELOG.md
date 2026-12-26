@@ -6,6 +6,17 @@ v<major>.<minor>.
 
 ## [Unreleased]
 
+## [1.07] - 2026-12-26
+### Added
+- **Shared blocks check.** For every tool that carries a copy of the shared Folder Picker
+  (`_shared\Folder-Picker\Folder-Picker.ps1`), the checker compares the copy with the shared
+  original, from its first line of code to the end. Line endings, indentation, spacing, blank lines
+  and a BOM don't count. A copy that differs is a **WARN** (never a FAIL) naming the block, the file
+  and the first line that differs. Tools without the block aren't checked.
+- The About box and the slim scrollbar are not checked yet: neither has a shared original under
+  `_shared` (each app has its own About window, and the scrollbar is pasted with each app's own
+  colours).
+
 ## [1.06] - 2026-12-13
 ### Changed
 - Private tools are now checked in the `Private` folder beside Home (`E:\Created\Private`), where they moved from
