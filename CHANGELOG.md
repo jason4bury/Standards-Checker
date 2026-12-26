@@ -6,6 +6,17 @@ v<major>.<minor>.
 
 ## [Unreleased]
 
+## [1.08] - 2026-12-26
+### Fixed
+- **No more false findings for names with & or an apostrophe.** The folder-name and release-zip checks now
+  use build.json's `Slug` (or `ZipName`) when the app has one, and otherwise drop `&` and `'` from the
+  AppName, the way the builds do: Mix CD & USB Builder, Extended & 12-inch Mix Finder and What's Locking
+  This File pass. A folder or zip that really doesn't match is still reported.
+- **iPlayer Downloader passes the folder-name check.** A part of a name may be an i-brand written the
+  maker's way (iPlayer, iPhone, iPad); other lower-case starts (`iplayer`, `ideas`) still fail.
+- **After Hours passes the release-files check.** A `Release.Files` source may be a folder (its `items`
+  folder), not only a file; a source that isn't there at all is still a FAIL.
+
 ## [1.07] - 2026-12-26
 ### Added
 - **Shared blocks check.** For every tool that carries a copy of the shared Folder Picker

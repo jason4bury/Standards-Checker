@@ -17,7 +17,7 @@
     It checks repo files and version numbers only. It does not judge how an app's GUI looks:
     house style never restyles an app's GUI.
 
-    Version:   1.07 (keep in step with CHANGELOG.md)
+    Version:   1.08 (keep in step with CHANGELOG.md)
 
 .PARAMETER Root
     The Home folder to scan (the folder that holds the tool folders). Default: the Home folder
@@ -74,7 +74,7 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.07'
+$script:AppVersion = '1.08'
 # Where to look and whose name the LICENSE must carry: nothing is tied to one PC.
 if (-not $Root) {
     $shared = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))   # ...\_shared
@@ -110,7 +110,9 @@ $script:LanguageBadges = 'powershell|python|node\.?js|javascript|typescript|c#|c
 # Folder / repo / script names: Title-Case-With-Hyphens (MP3 and similar all-caps parts allowed).
 # Small joining words (and, of, the, for, to, in, on) may sit lower-case between capitalised parts,
 # never first or last: Disk-and-NAS-Health is fine, and-Disk or Disk-and is not.
-$script:TitleCaseName = '^[A-Z0-9][A-Za-z0-9]*(-((and|of|the|for|to|in|on)-)*[A-Z0-9][A-Za-z0-9]*)*$'
+# A part may also be an i-brand written the maker's way (iPlayer, iPhone, iPad): a lower-case i, then a capital.
+$script:TitleCasePart = '([A-Z0-9][A-Za-z0-9]*|i[A-Z][A-Za-z0-9]*)'
+$script:TitleCaseName = '^' + $script:TitleCasePart + '(-((and|of|the|for|to|in|on)-)*' + $script:TitleCasePart + ')*$'
 # Versions: v<major>.<two-digit minor>
 $script:VersionText = '\d+\.\d{2}'
 # About box: "<Language>/<UI> tool for <what it does>"
@@ -166,6 +168,17 @@ function Get-Prop($Object, [string]$Name) {
     if ($null -eq $Object -or $Object -is [string]) { return $null }
     $p = $Object.PSObject.Properties[$Name]
     if ($p) { $p.Value } else { $null }
+}
+
+# The hyphenated name an app's folder and zip use: build.json's Slug (or ZipName) when it has one,
+# else the AppName with spaces as hyphens and the characters a file or repo name leaves out (& and ')
+# dropped: "Mix CD & USB Builder" -> Mix-CD-USB-Builder, "What's Locking This File" -> Whats-Locking-This-File.
+function Get-AppSlug($Build, [string]$AppName) {
+    foreach ($k in 'Slug', 'ZipName') {
+        $v = [string](Get-Prop $Build $k)
+        if ($v) { return $v }
+    }
+    return (($AppName -replace "['\u2019]", '' -replace '&', ' ').Trim() -replace '\s+', '-')
 }
 
 # Turns "1.07", "v1.07" or "1.7.0" into a comparable [version] (major.minor).
@@ -433,7 +446,7 @@ function Test-Build {
     Test-Rule $Name $area 'build.json has EntryScript' ([bool]$entry) 'EntryScript is missing'
 
     if ($appName) {
-        $expectedFolder = $appName -replace ' ', '-'
+        $expectedFolder = Get-AppSlug $build $appName
         Test-Rule $Name $area 'Folder name matches AppName' ($expectedFolder -eq $Name) `
             "AppName '$appName' would give folder '$expectedFolder'" -FailStatus 'WARN'
     }
@@ -515,7 +528,8 @@ function Test-Release {
     $files = Get-Prop $release 'Files'
     $fileProps = @(if ($files -and $files -isnot [string]) { $files.PSObject.Properties })
     Test-Rule $Name $area 'build.json Release.Files lists the release files' ($fileProps.Count -gt 0) 'Release.Files is missing or empty'
-    $missing = @($fileProps | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Source ([string]$_.Value)) -PathType Leaf) } | ForEach-Object { [string]$_.Value })
+    # A source may be a file or a whole folder (After Hours ships its items folder).
+    $missing = @($fileProps | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Source ([string]$_.Value))) } | ForEach-Object { [string]$_.Value })
     if ($fileProps.Count -gt 0) {
         Test-Rule $Name $area 'Every Release.Files source exists' ($missing.Count -eq 0) ("Not found: " + ($missing -join ', '))
         $entry = Get-Prop $Build 'EntryScript'
@@ -557,7 +571,7 @@ function Test-Release {
             Test-Rule $Name $area 'Newest release folder matches the CHANGELOG version' ($top.Ver -eq (ConvertTo-Ver $ChangelogVersion)) `
                 "Newest is $($top.Name), CHANGELOG is v$ChangelogVersion"
         }
-        $zip = "$($AppName -replace '\s+', '-')-v$ChangelogVersion.zip"
+        $zip = "$(Get-AppSlug $Build $AppName)-v$ChangelogVersion.zip"
         Test-Rule $Name $area 'Release zip for the CHANGELOG version is in Builds\' (Test-Path -LiteralPath (Join-Path $Builds $zip) -PathType Leaf) "Missing: $zip" $zip -FailStatus 'WARN'
     }
     $lnk = "$AppName.lnk"
