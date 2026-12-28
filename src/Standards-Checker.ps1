@@ -74,7 +74,7 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-$script:AppVersion = '1.08'
+$script:AppVersion = '1.09'
 # Where to look and whose name the LICENSE must carry: nothing is tied to one PC.
 if (-not $Root) {
     $shared = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))   # ...\_shared
@@ -294,6 +294,23 @@ function Test-Readme {
     if ($kinds.Contains('version') -and $ChangelogVersion) {
         $ok = $versionBadge -and ((ConvertTo-Ver $versionBadge) -eq (ConvertTo-Ver $ChangelogVersion)) -and $versionBadge -match "^$($script:VersionText)$"
         Test-Rule $Name $area 'Version badge matches CHANGELOG' $ok "Badge says v$versionBadge, CHANGELOG says v$ChangelogVersion" "v$versionBadge"
+    }
+
+    # Release zip and folder names in the install steps (Name-v1.23.zip, "App Name v1.23") follow the
+    # CHANGELOG too. Lines about older versions ("Updating from v1.00", "Up to v1.11") are left out.
+    if ($ChangelogVersion) {
+        $installLines = @($lines | Where-Object { $_ -notmatch 'Updating from|Up to v|before v' })
+        $zipVers = @($installLines | ForEach-Object { [regex]::Matches($_, '[A-Za-z0-9]-v(\d+\.\d+)\.zip') | ForEach-Object { $_.Groups[1].Value } } | Sort-Object -Unique)
+        $appName = $null
+        $bj = Join-Path $Source 'build.json'
+        if (Test-Path -LiteralPath $bj) { try { $appName = (Get-Content -LiteralPath $bj -Raw -Encoding UTF8 | ConvertFrom-Json).AppName } catch { Write-Verbose "build.json not read: $_" } }
+        $folderVers = @()
+        if ($appName) {
+            $pat = [regex]::Escape($appName) + ' v(\d+\.\d+)\b'
+            $folderVers = @($installLines | ForEach-Object { [regex]::Matches($_, $pat) | ForEach-Object { $_.Groups[1].Value } } | Sort-Object -Unique)
+        }
+        $stale = @(@($zipVers) + @($folderVers) | Where-Object { $_ -and (ConvertTo-Ver $_) -ne (ConvertTo-Ver $ChangelogVersion) } | Sort-Object -Unique)
+        Test-Rule $Name $area 'Release zip and folder names match CHANGELOG' ($stale.Count -eq 0) "README names v$($stale -join ', v') in its install steps; CHANGELOG says v$ChangelogVersion"
     }
 
     # --- H2 sections: emoji, names and order --------------------------------------------------

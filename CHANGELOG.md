@@ -6,6 +6,11 @@ v<major>.<minor>.
 
 ## [Unreleased]
 
+## [1.09] - 2026-12-28
+
+### Added
+- **Release zip and folder names match CHANGELOG** (README): the zip (`Name-v1.23.zip`) and release folder (`App Name v1.23`) named in a README's install steps must be the current version. Lines about older versions, such as "Updating from v1.00", are left out.
+
 ## [1.08] - 2026-12-26
 ### Fixed
 - **No more false findings for names with & or an apostrophe.** The folder-name and release-zip checks now

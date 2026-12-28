@@ -2,7 +2,7 @@
 
 A read-only PowerShell report that checks every Home tool against the house style and says what passes and what doesn't.
 
-![Version](https://img.shields.io/badge/version-v1.08-blue)
+![Version](https://img.shields.io/badge/version-v1.09-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows)
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE?logo=powershell&logoColor=white)
 ![Licence](https://img.shields.io/badge/licence-MIT-green)
@@ -20,7 +20,7 @@ What it checks for each tool:
 | Area | Rules |
 | --- | --- |
 | Layout | `Source\` and `Builds\` folders, `src\` `docs\` `assets\`, Title-Case-With-Hyphens folder name (small joining words such as `and` may be lower case, and i-brands such as `iPlayer` keep their spelling), anything else in the project folder |
-| README | H1 title, tagline, badge row directly under the tagline, badge order (version, platform, language, licence, last commit), **no Last-commit badge on private repos**, version badge matches the CHANGELOG, every H2 has its emoji, sections in house order, link to CHANGELOG.md |
+| README | H1 title, tagline, badge row directly under the tagline, badge order (version, platform, language, licence, last commit), the release zip and folder named in the install steps match the CHANGELOG version, **no Last-commit badge on private repos**, version badge matches the CHANGELOG, every H2 has its emoji, sections in house order, link to CHANGELOG.md |
 | CHANGELOG | Present, `# Changelog`, `[Unreleased]`, entries as `## [x.yy] - YYYY-MM-DD`, newest first, current version |
 | LICENSE | MIT, `Copyright (c) <year> Jason Rhodes` |
 | Git | `Source\` is a repo, `.gitignore` covers `*.exe`, `config.local.json`, `*.log` (when logs exist), `.env` and `node_modules` (Docker apps), no exe in `Source\`, no exe, `.env` or `config.local.json` tracked |
